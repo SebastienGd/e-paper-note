@@ -1,6 +1,14 @@
 # E-paper note
 
-A small web app to manage messages for an e-paper display. Made with AI.
+A Wi-Fi-connected e-paper display for personal notes and quotes, powered by an ESP32. Create and schedule messages from a web app, then cycle through them with the push of a button. Made with AI.
+
+## Final product
+
+![E-paper note — photo 1](images/PXL_20261224_201329977.jpg)
+
+![E-paper note — photo 2](images/PXL_20261224_201345705.jpg)
+
+![E-paper note — photo 3](images/PXL_20261224_201356571.jpg)
 
 ## Components
 
@@ -51,10 +59,3 @@ After flashing, follow the Wi-Fi setup details on the display: join its hotspot,
 
 The React app saves your messages in Supabase. You can add, edit, pause, and schedule messages, and preview them in the browser. The ESP32 firmware in `hardware/` syncs messages over Wi-Fi and shows them on the e-paper display; its button cycles through messages. Case models are in `cad_models/`.
 
-## Final product
-
-![E-paper note — photo 1](images/PXL_20261224_201329977.jpg)
-
-![E-paper note — photo 2](images/PXL_20261224_201345705.jpg)
-
-![E-paper note — photo 3](images/PXL_20261224_201356571.jpg)
