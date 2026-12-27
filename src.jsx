@@ -23,6 +23,7 @@ import {
 import "@fontsource-variable/dm-sans";
 import "@fontsource/lora/latin-600.css";
 import "./style.css";
+import { messageError } from "./validate-display.js";
 const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = import.meta.env;
 const db = url && key ? createClient(url, key) : null;
 const date = () => {
@@ -40,6 +41,8 @@ const blank = () => ({
   content: "",
   active: true,
   display_date: null,
+  author: "",
+  quote_date: null,
 });
 function Berry() {
   return (
@@ -67,9 +70,6 @@ function Device({ message, next }) {
     <div className="board">
       <div className="frame">
         <div className="screen">
-          <svg viewBox="0 0 11 9" width="22">
-            <path d="M1 0H4V1H5V2H6V1H7V0H10V1H11V4H10V5H9V6H8V7H7V8H6V9H5V8H4V7H3V6H2V5H1V4H0V1H1Z" />
-          </svg>
           <div
             style={{
               fontSize: (len > 62 ? 4.3 : len > 38 ? 5 : len > 22 ? 6.2 : 7.2) + "cqw",
@@ -77,6 +77,12 @@ function Device({ message, next }) {
           >
             {t}
           </div>
+          {(message?.author || message?.quote_date) && (
+            <div className="quote-attribution">
+              {message.author && <span>{message.author}</span>}
+              {message.quote_date && <time dateTime={message.quote_date}>{message.quote_date}</time>}
+            </div>
+          )}
         </div>
       </div>
       <button className="berry" aria-label="Next message on display" disabled={!next} onClick={next}>
@@ -145,7 +151,7 @@ function App() {
     if (!db || !user) return;
     let done = false;
     db.from("messages")
-      .select("id, content, active, display_date, created_at")
+      .select("id, content, author, quote_date, active, display_date, created_at")
       .order("created_at", { ascending: false })
       .then(({ error, data }) => {
         if (!done) error ? E(error.message) : L(data);
@@ -162,7 +168,7 @@ function App() {
   }, [toast]);
   if (!db) return <p>Both Supabase environment variables are required.</p>;
   if (!user) return <Login />;
-  const match = list.filter((m) => m.content.toLowerCase().includes(query.trim().toLowerCase()));
+  const match = list.filter((m) => [m.content, m.author, m.quote_date].some((s) => s?.toLowerCase().includes(query.trim().toLowerCase())));
   const rows = match.filter((m) => tab === "All" || status(m) === tab);
   const current = rows.find((m) => m.id === id) || rows[0],
     index = rows.indexOf(current);
@@ -175,6 +181,7 @@ function App() {
     E("");
   }
   async function save(item, del = false) {
+    if (!del && dialog === "edit" && messageError(item)) { E(messageError(item)); return; }
     B(true);
     E("");
     try {
@@ -265,6 +272,7 @@ function App() {
                   <button className="row" onClick={() => I(m.id)}>
                     <span className="copy">
                       {m.content}
+                      {(m.author || m.quote_date) && <sub>{[m.author, m.quote_date && friendly(m.quote_date)].filter(Boolean).join(" · ")}</sub>}
                       <sub>{s === "Scheduled" ? "Starts " + friendly(m.display_date) : friendly(m.created_at.slice(0, 10))}</sub>
                     </span>
                     <span className={"badge " + s}>
@@ -346,6 +354,8 @@ function App() {
                 <p>
                   Start date <b>{current.display_date ? friendly(current.display_date) : "Anytime"}</b>
                 </p>
+                <p>Said by <b>{current.author || "Not specified"}</b></p>
+                <p>Quote date <b>{current.quote_date ? friendly(current.quote_date) : "Not specified"}</b></p>
               </section>
             )}
           </aside>
@@ -369,7 +379,7 @@ function App() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  save({ ...draft, content: draft.content.trim() });
+                  save({ ...draft, content: draft.content.trim(), author: draft.author?.trim() || null, quote_date: draft.quote_date || null });
                 }}
               >
                 <div className="mini">
@@ -385,14 +395,26 @@ function App() {
                 />
                 <sub>{draft.content.length} / 80 characters</sub>
                 <label>
+                  Said by (optional)
+                  <input type="text" maxLength={40} placeholder="Who said it?" value={draft.author || ""} onChange={(e) => F({ ...draft, author: e.target.value })} />
+                  <small>Use plain letters and punctuation supported by the display.</small>
+                </label>
+                <label>
+                  Quote date (optional)
+                  <input type="date" value={draft.quote_date || ""} onChange={(e) => F({ ...draft, quote_date: e.target.value || null })} />
+                  <small>The date the quote was said. This does not schedule the message.</small>
+                </label>
+                <label>
                   Start date (optional)
                   <input type="date" value={draft.display_date || ""} onChange={(e) => F({ ...draft, display_date: e.target.value || null })} />
+                  <small>When this message becomes available on the device.</small>
                 </label>
                 <label className="flex">
                   <input type="checkbox" checked={draft.active} onChange={(e) => F({ ...draft, active: e.target.checked })} />
                   Enabled
                 </label>
-                <button className="primary" disabled={busy || !draft.content.trim()}>
+                {draft.content.trim() && messageError(draft) && <p role="alert">{messageError(draft)}</p>}
+                <button className="primary" disabled={busy || !!messageError(draft)}>
                   {draft.id ? "Save changes" : "Add message"}
                 </button>
               </form>

@@ -5,6 +5,8 @@ create table public.messages (
  content text not null check (char_length(trim(content)) between 1 and 80),
  active boolean not null default true,
  display_date date,
+ author text check (author is null or (char_length(trim(author)) between 1 and 40 and author !~ '[^ -~]')),
+ quote_date date check (quote_date is null or quote_date between date '0001-01-01' and date '9999-12-31'),
  created_at timestamptz not null default now()
 );
 alter table public.messages enable row level security;
