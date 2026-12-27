@@ -1,3 +1,21 @@
+# Dependencies and build output
 node_modules/
 dist/
+build/
+
+# Environment files
+.env
 .env.*
+!.env.example
+
+# ESP-IDF generated files
+managed_components/
+sdkconfig.old
+
+# Private device pairing and exported notes
+*.pairing.json
+e-paper-note.json
+
+# macOS and logs
+.DS_Store
+*.log

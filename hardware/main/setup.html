@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>e-paper-note Wi-Fi</title>
+<style>body{font:18px system-ui;background:#fff8f5;color:#392e32;max-width:26rem;margin:3rem auto;padding:0 1.5rem}h1{color:#9b3555}label{display:block;margin-top:1.3rem}input,button{box-sizing:border-box;font:inherit;width:100%;padding:.8rem;border:1px solid #b99;border-radius:.5rem}button{margin-top:1.5rem;background:#9b3555;color:white;cursor:pointer}small{display:block;margin-top:.7rem}#status{min-height:3rem}</style>
+<h1>Connect your e-paper-note</h1>
+<p>Enter your home Wi-Fi details. Use a 2.4 GHz network.</p>
+<form id="setup"><label for="ssid">Network name</label><input id="ssid" name="ssid" required maxlength="32" autocomplete="off">
+<label for="password">Wi-Fi password</label><input id="password" name="password" type="password" maxlength="64" autocomplete="off">
+<small>Leave blank only for an open network.</small><input id="token" name="token" type="hidden">
+<button id="save" disabled>Connect</button></form><p id="status" role="status" aria-live="polite">Loading…</p>
+<p>Your messages keep working while e-paper-note connects.</p>
+<hr><h2>Connect your dashboard</h2><p>Once home Wi-Fi is connected, stay on the e-paper-note hotspot and upload your e-paper-note.pairing.json file here. This page stays available for ten minutes after Wi-Fi connects.</p>
+<form id="pairing"><label for="pairfile">Pairing file</label><input id="pairfile" type="file" accept=".json,application/json" required><button id="pairbutton" disabled>Connect dashboard</button></form><p id="syncstatus" role="status" aria-live="polite"></p>
+<script>
+const form=document.getElementById('setup'),button=document.getElementById('save'),status=document.getElementById('status');
+const pairform=document.getElementById('pairing'),pairbutton=document.getElementById('pairbutton'),syncstatus=document.getElementById('syncstatus');
+let submitted=false;
+async function syncRefresh(){try{const r=await fetch('/sync-status',{cache:'no-store'});if(!r.ok)return;const s=await r.json();syncstatus.textContent=s.message;pairbutton.disabled=s.busy||!document.getElementById('token').value;}catch{}}
+pairform.addEventListener('submit',async e=>{e.preventDefault();const file=document.getElementById('pairfile').files[0];if(!file||file.size>2048){syncstatus.textContent='Choose the pairing JSON file downloaded from your dashboard.';return;}pairbutton.disabled=true;try{const r=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json','X-Setup-Token':document.getElementById('token').value},body:await file.text()});syncstatus.textContent=await r.text();if(r.ok)pairform.reset();}catch{syncstatus.textContent='Connection interrupted. Rejoin e-paper-note and try again.';}finally{pairbutton.disabled=false;}});
+async function refresh(){try{const r=await fetch('/status',{cache:'no-store'});if(!r.ok)throw Error();const s=await r.json();document.getElementById('token').value=s.token;status.textContent=s.message;button.disabled=!s.setup;}catch{status.textContent=submitted?'Setup connection closed. If e-paper-note has not connected, hold its button for five seconds to try again.':'Reconnect to the e-paper-note hotspot and open http://192.168.4.1.';}}
+form.addEventListener('submit',async e=>{e.preventDefault();button.disabled=true;try{const r=await fetch('/configure',{method:'POST',body:new URLSearchParams(new FormData(form))});status.textContent=await r.text();if(r.ok){submitted=true;document.getElementById('password').value='';}}catch{status.textContent='Connection interrupted. Rejoin the e-paper-note hotspot to check progress.';}finally{button.disabled=false;}});
+refresh();syncRefresh();setInterval(()=>{refresh();syncRefresh();},2500);
+</script></html>

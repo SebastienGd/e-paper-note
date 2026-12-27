@@ -1,0 +1,25 @@
+menu "e-paper-note"
+    choice E_PAPER_NOTE_DRIVER
+        prompt "E-paper controller"
+        default E_PAPER_NOTE_AUTO
+        config E_PAPER_NOTE_AUTO
+            bool "Infer from idle BUSY after reset (experimental)"
+        config E_PAPER_NOTE_SSD
+            bool "SSD1680 (original Elecrow example)"
+        config E_PAPER_NOTE_JD
+            bool "JD79661 (Elecrow arduino-v1.2 sequence)"
+    endchoice
+    config E_PAPER_NOTE_FLIP
+        bool "Rotate image 180 degrees"
+        default n
+    config E_PAPER_NOTE_INVERT
+        bool "Reverse black and white (panel polarity correction)"
+        default n
+        help
+            Reverse the final image colors if the panel displays light text
+            on a dark background. This is independent of image rotation.
+    config E_PAPER_NOTE_BUTTON
+        int "External switch GPIO (40 or 41)"
+        range 40 41
+        default 40
+endmenu
