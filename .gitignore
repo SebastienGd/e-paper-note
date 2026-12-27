@@ -19,3 +19,4 @@ e-paper-note.json
 # macOS and logs
 .DS_Store
 *.log
+.vscode/
