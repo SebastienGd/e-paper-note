@@ -1,5 +1,4 @@
 #include "message_sync.h"
-#include "messages.h"
 #include "wifi_setup.h"
 #include "sync_policy.h"
 #include "esp_crt_bundle.h"
@@ -26,6 +25,7 @@ static const char *TAG="messages";
 static SemaphoreHandle_t guard;
 static QueueHandle_t pairings;
 static message_batch_t library;
+static uint64_t seen;
 static char current[MESSAGE_LENGTH+1];
 static message_sync_status_t status;
 static void (*ui_changed)(void);
@@ -52,10 +52,10 @@ void message_sync_status(message_sync_status_t *out)
 void message_sync_current(char out[MESSAGE_LENGTH+1],char author[MESSAGE_AUTHOR_LENGTH+1],char date[11],bool advance)
 {
     author[0]=date[0]=0;
-    if (!guard) { strcpy(out,"You feel like home."); return; }
+    if (!guard) { strcpy(out,"No active messages."); return; }
     xSemaphoreTake(guard,portMAX_DELAY);
     if (!library.count) strcpy(current,"No active messages.");
-    else if (advance || !current[0]) strcpy(current,library.text[message_choose(&library,current,esp_random())]);
+    else if (advance || !current[0]) strcpy(current,library.text[message_choose(&library,current,&seen,esp_random())]);
     strcpy(out,current);
     for (unsigned i=0;i<library.count;i++) if (!strcmp(current,library.text[i])) {
         strcpy(author,library.author[i]);
@@ -70,12 +70,13 @@ static void publish(const message_batch_t *batch)
     xSemaphoreTake(guard,portMAX_DELAY);
     bool changed=memcmp(&library,batch,sizeof library)!=0;
     library=*batch;
+    if (changed) message_cycle_reset(&library,current,&seen);
     status.count=library.count;
     status.paired=true;
     bool present=false;
     for (unsigned i=0;i<library.count;i++) if (!strcmp(current,library.text[i])) present=true;
     if (!present) {
-        if (library.count) strcpy(current,library.text[message_choose(&library,current,esp_random())]);
+        if (library.count) strcpy(current,library.text[message_choose(&library,current,&seen,esp_random())]);
         else strcpy(current,"No active messages.");
     }
     xSemaphoreGive(guard);
@@ -285,9 +286,7 @@ esp_err_t message_sync_start(void (*changed)(void))
     pairings=xQueueCreate(1,sizeof(message_pairing_t));
     if (!guard || !pairings) return ESP_ERR_NO_MEM;
     ui_changed=changed;
-    library.count=sizeof notes/sizeof notes[0];
-    // Built-in notes use explicit line breaks; remote messages use plain ASCII.
-    for (unsigned i=0;i<library.count;i++) snprintf(library.text[i],sizeof library.text[i],"%s",notes[i]);
+    library=(message_batch_t){0};
     status.count=library.count;
     if (xTaskCreate(sync_task,"message_sync",12288,NULL,2,NULL)!=pdPASS) return ESP_ERR_NO_MEM;
     return ESP_OK;

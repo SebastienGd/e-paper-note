@@ -175,13 +175,32 @@ bool message_parse_pairing(const char *json,size_t size,message_pairing_t *out)
     return seen==15 && take(&r,'}') && finish(&r) && message_pairing_valid(out);
 }
 
-unsigned message_choose(const message_batch_t *batch,const char *previous,uint32_t random)
+void message_cycle_reset(const message_batch_t *batch,const char *current,uint64_t *seen)
 {
-    if (!batch->count) return 0;
+    *seen=0;
+    for (unsigned i=0;i<batch->count;i++)
+        if (!strcmp(batch->text[i],current)) *seen|=UINT64_C(1)<<i;
+}
+
+unsigned message_choose(const message_batch_t *batch,const char *previous,uint64_t *seen,uint32_t random)
+{
+    if (!batch->count) { *seen=0; return 0; }
+    uint64_t all=UINT64_MAX>>(64-batch->count);
+    uint64_t available=all & ~*seen;
+    if (!available) {
+        *seen=0;
+        available=all;
+        if (batch->count>1) {
+            for (unsigned i=0;i<batch->count;i++)
+                if (!strcmp(batch->text[i],previous)) available&=~(UINT64_C(1)<<i);
+        }
+    }
     unsigned choices=0;
-    for (unsigned i=0;i<batch->count;i++) if (strcmp(batch->text[i],previous)) choices++;
-    if (!choices) return 0;
+    for (unsigned i=0;i<batch->count;i++) if (available & (UINT64_C(1)<<i)) choices++;
     unsigned choice=random%choices;
-    for (unsigned i=0;i<batch->count;i++) if (strcmp(batch->text[i],previous) && choice--==0) return i;
+    for (unsigned i=0;i<batch->count;i++) if ((available & (UINT64_C(1)<<i)) && choice--==0) {
+        *seen|=UINT64_C(1)<<i;
+        return i;
+    }
     return 0;
 }
