@@ -21,7 +21,7 @@
 #define LINK_ATTEMPT BIT2
 #define OPEN_SETUP BIT0
 #define SECOND 1000000LL
-#define SETUP_LIFETIME (600*SECOND)
+#define SETUP_LIFETIME (240*SECOND)
 #define TRY_TIME (30*SECOND)
 static const char *TAG="e-paper-note_wifi";
 static TaskHandle_t worker;
@@ -149,7 +149,7 @@ static esp_err_t open_setup(void)
     for (unsigned i=0;i<6;i++) snprintf(next.password+2*i,3,"%02x",random[i]);
     esp_fill_random(random,sizeof random);
     for (unsigned i=0;i<16;i++) snprintf(next.token+2*i,3,"%02x",random[i]);
-    strcpy(next.message,"Enter your home Wi-Fi details. Setup closes after ten minutes.");
+    strcpy(next.message,"Enter your home Wi-Fi details. Setup closes after four minutes.");
     wifi_config_t config={0};
     strcpy((char *)config.ap.ssid,next.ssid);
     strcpy((char *)config.ap.password,next.password);
@@ -171,7 +171,7 @@ static esp_err_t open_setup(void)
     submitting=false;
     portEXIT_CRITICAL(&lock);
     if (ui_changed) ui_changed();
-    ESP_LOGI(TAG,"Setup hotspot opened for ten minutes");
+    ESP_LOGI(TAG,"Setup hotspot opened for four minutes");
     return ESP_OK;
 }
 
@@ -273,7 +273,7 @@ static void network_task(void *unused)
             if (err==ESP_OK) {
                 saved=candidate;
                 have_saved=true;
-                message("Wi-Fi saved. Upload your dashboard pairing file below. Setup stays open for ten minutes.");
+                message("Wi-Fi saved. Upload your dashboard pairing file below. Setup stays open for four minutes.");
                 // Wi-Fi is only the first setup step; keep HTTP/DNS available
                 // so the user can upload the dashboard credential afterwards.
                 setup_end=now+SETUP_LIFETIME;

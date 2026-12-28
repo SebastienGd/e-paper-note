@@ -12,10 +12,16 @@
 
 #define MENU GPIO_NUM_2
 #define BERRY CONFIG_E_PAPER_NOTE_BUTTON
+#define MESSAGE_INTERVAL_US (60LL*60*1000000)
 static TaskHandle_t display_owner;
 static uint8_t frame[FRAME_BYTES];
 
-enum { UI_NEXT=1, UI_WIFI=2, UI_MESSAGES=4 };
+enum { UI_NEXT=1, UI_WIFI=2, UI_MESSAGES=4, UI_HOURLY=8 };
+
+static void hourly_message(void *unused)
+{
+    xTaskNotify(display_owner,UI_HOURLY,eSetBits);
+}
 
 static void messages_changed(void)
 {
@@ -50,6 +56,12 @@ void app_main(void)
     ESP_ERROR_CHECK(gpio_config(&inputs));
     if (!panel_start()) return;
     display_owner = xTaskGetCurrentTaskHandle();
+    esp_timer_handle_t message_timer;
+    const esp_timer_create_args_t timer_args = {
+        .callback=hourly_message, .name="hourly_message"
+    };
+    ESP_ERROR_CHECK(esp_timer_create(&timer_args,&message_timer));
+    ESP_ERROR_CHECK(esp_timer_start_periodic(message_timer,MESSAGE_INTERVAL_US));
     esp_err_t sync_err=message_sync_start(messages_changed);
     if (sync_err!=ESP_OK) ESP_LOGE("e-paper-note", "Message task: %s", esp_err_to_name(sync_err));
     if (xTaskCreate(buttons, "buttons", 3072, NULL, 3, NULL) != pdPASS) {
@@ -84,8 +96,8 @@ void app_main(void)
         ESP_LOGI("e-paper-note", "Display ready");
         uint32_t events;
         xTaskNotifyWait(0,UINT32_MAX,&events,portMAX_DELAY);
-        advance=(events & UI_NEXT)!=0;
+        advance=(events & (UI_NEXT|UI_HOURLY))!=0;
         if (events & UI_WIFI) show_setup=true;
-        else if (advance) show_setup=false;
+        else if (events & UI_NEXT) show_setup=false;
     }
 }

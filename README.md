@@ -53,9 +53,9 @@ idf.py -p /dev/cu.usbmodemXXXX flash monitor
 
 Replace `/dev/cu.usbmodemXXXX` with your board's serial port (for example, `/dev/ttyACM0` on Linux or `COM3` on Windows).
 
-After flashing, follow the Wi-Fi setup details on the display: join its hotspot, open `http://192.168.4.1`, and enter your 2.4 GHz Wi-Fi credentials. Hold the device button for five seconds to reopen setup.
+After flashing, follow the Wi-Fi setup details on the display: join its hotspot, open `http://192.168.4.1`, and enter your 2.4 GHz Wi-Fi credentials. The setup hotspot stays open for four minutes, with a fresh four-minute window after Wi-Fi connects to upload your pairing file. Hold the device button for five seconds to reopen setup.
 
 ## How it works
 
-The React app saves your messages in Supabase. You can add, edit, pause, and schedule messages, and preview them in the browser. The ESP32 firmware in `hardware/` syncs messages over Wi-Fi and shows them on the e-paper display; its button cycles through messages. Case models are in `cad_models/`.
+The React app saves your messages in Supabase. You can add, edit, pause, and schedule messages, and preview them in the browser. The ESP32 firmware in `hardware/` syncs messages over Wi-Fi and shows them on the e-paper display; messages cycle automatically every hour, and its button advances to the next message immediately. Case models are in `cad_models/`.
 
